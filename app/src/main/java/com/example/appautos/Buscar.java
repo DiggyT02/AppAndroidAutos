@@ -1,0 +1,236 @@
+package com.example.appautos;
+
+import android.content.DialogInterface;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.Toast;
+
+import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import com.android.volley.Request;
+import com.android.volley.RequestQueue;
+import com.android.volley.Response;
+import com.android.volley.VolleyError;
+import com.android.volley.toolbox.JsonObjectRequest;
+import com.android.volley.toolbox.Volley;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+public class Buscar extends AppCompatActivity {
+
+EditText edtIdBuscado, edtMarca,edtModelo, edtColor, edtPlaca;
+Button btnBuscarVehiculo, btnActualizarVehiculo, btnEliminarVehiculo;
+
+    private final String URL ="http://192.168.101.67:3000/vehiculos/";//Constante
+
+    RequestQueue requestqueue;//Cola pedido
+
+private void loadUI(){
+
+    edtIdBuscado = findViewById(R.id.edtIdBuscado);
+    edtMarca = findViewById(R.id.edtMarcaEdit);
+    edtModelo = findViewById(R.id.edtModeloEdit);
+    edtColor = findViewById(R.id.edtColorEdit);
+    edtPlaca = findViewById(R.id.edtPlacaEdit);
+    btnBuscarVehiculo = findViewById(R.id.btnBuscarVehiculo);
+    btnActualizarVehiculo = findViewById(R.id.btnActualizarVehiculo);
+    btnEliminarVehiculo = findViewById(R.id.btnEliminarVehiculo);
+}
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
+        setContentView(R.layout.activity_buscar);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            return insets;
+        });
+        loadUI();
+
+        btnBuscarVehiculo.setOnClickListener(new View.OnClickListener()     {
+            @Override
+            public void onClick(View view) {
+                searchById();
+            }
+        });
+
+        btnActualizarVehiculo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                confirmUpdate();
+
+            }
+        });
+
+        btnEliminarVehiculo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                confirmDelete();
+            }
+        });
+    }
+
+    private void formClear(){
+        edtMarca.setText(null);
+        edtModelo.setText(null);
+        edtColor.setText(null);
+        edtPlaca.setText(null);
+
+    }
+
+    private void confirmUpdate(){
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this);
+        dialog.setTitle("Mantenimiento de vehiculo");
+        dialog.setMessage("¿Procedemos con la actualización?");
+        dialog.setCancelable(false);
+        dialog.setNegativeButton("Cancelar", null);
+
+        dialog.setPositiveButton("Aceptar", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialogInterface, int i) {
+                updateVehicle();
+            }
+        });
+        dialog.show();
+    }
+    private void confirmDelete(){
+    AlertDialog.Builder dialog =  new AlertDialog.Builder(this);
+    dialog.setTitle("Eliminación de vehiculo");
+    dialog.setMessage("¿Procedemos con la eliminación del vehiculo?");
+    dialog.setCancelable(false);
+    dialog.setNegativeButton("Cancelar",  null);
+
+    dialog.setPositiveButton("Aceptar", new DialogInterface.OnClickListener() {
+        @Override
+        public void onClick(DialogInterface dialogInterface, int i) {
+            deleteVehicle();
+        }
+    });
+    dialog.show();
+    }
+
+    private void updateVehicle(){
+        //1.Canal de comunicacion
+        requestqueue = Volley.newRequestQueue(this);
+
+        //2.JSON enviar (BODY)
+        JSONObject jsonObject = new JSONObject();
+
+        try {
+            jsonObject.put("marca", edtMarca.getText().toString().trim());
+            jsonObject.put("modelo", edtModelo.getText().toString().trim());
+            jsonObject.put("color", edtColor.getText().toString().trim());
+            jsonObject.put("placa", edtPlaca.getText().toString().trim());
+        }catch (JSONException e){
+            Log.e("Error JSON", e.toString());
+        }
+
+        //3.Solicitud(utilizará JSON paso 2)
+        String endPoint = URL + edtIdBuscado.getText().toString();
+        JsonObjectRequest jsonObjectRequest = new JsonObjectRequest(
+                Request.Method.PUT,
+                endPoint,
+                jsonObject,
+                new Response.Listener<JSONObject>() {
+                    @Override
+                    public void onResponse(JSONObject jsonObject) {
+                        Toast.makeText(getApplicationContext(), "Actualizado correctamente", Toast.LENGTH_LONG).show();
+                    }
+                },
+                new Response.ErrorListener() {
+                    @Override
+                    public void onErrorResponse(VolleyError volleyError) {
+
+
+
+                        Toast.makeText(getApplicationContext(), "No se pudo actualizar", Toast.LENGTH_SHORT).show();
+                    }
+                }
+        );
+        //4.Enviamos la solicitud
+        requestqueue.add(jsonObjectRequest);
+
+    }
+    private void searchById(){
+        String idvehiculo = edtIdBuscado.getText().toString().trim();
+
+        if(idvehiculo.isEmpty()){
+            edtIdBuscado.setError("Escriba el ID");
+            edtIdBuscado.requestFocus();
+        }else{
+            //1.Canal de comunicacion
+            requestqueue = Volley.newRequestQueue(this);
+            String endPoint = URL + idvehiculo;
+            //2. Solicitud
+            JsonObjectRequest jsonObjectRequest = new JsonObjectRequest(
+                    Request.Method.GET,
+                    endPoint,
+                    null,
+                    new Response.Listener<JSONObject>() {
+                        @Override
+                        public void onResponse(JSONObject jsonObject) {
+                            Log.d("Respuesta WS:", jsonObject.toString());
+                        try{
+                            edtMarca.setText(jsonObject.getString("marca"));
+                            edtModelo.setText(jsonObject.getString("modelo"));
+                            edtColor.setText(jsonObject.getString("color"));
+                            edtPlaca.setText(jsonObject.getString("placa"));
+
+                        }catch (JSONException e){
+                            Log.e("ERROR JSON", e.toString());
+                        }
+                        }
+                    },
+                    new Response.ErrorListener() {
+                        @Override
+                        public void onErrorResponse(VolleyError volleyError) {
+                            //Log.e("Error WS", volleyError.toString());
+                            formClear();
+                            edtIdBuscado.requestFocus();
+                            Toast.makeText(getApplicationContext(), "No existe el vehiculo", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+            );
+            //3. Envio de la solicitud
+            requestqueue.add(jsonObjectRequest);
+        }
+
+    }//fin del searchById
+
+    private void deleteVehicle() {
+        //1.Canal de comunicacion
+        requestqueue = Volley.newRequestQueue(this);
+        String endPoint = URL + edtIdBuscado.getText().toString();
+        //2. Solicitud
+        JsonObjectRequest jsonObjectRequest = new JsonObjectRequest(
+                Request.Method.DELETE,
+                endPoint,
+                null,
+
+                new Response.Listener<JSONObject>() {
+                    @Override
+                    public void onResponse(JSONObject jsonObject) {
+                        formClear();
+                        Toast.makeText(getApplicationContext(), "Vehiculo eliminado correctamente", Toast.LENGTH_LONG).show();
+                    }
+                },
+                new Response.ErrorListener() {
+                    @Override
+                    public void onErrorResponse(VolleyError volleyError) {
+                        Toast.makeText(getApplicationContext(), "No se pudo eliminar correctamente el vehiculo", Toast.LENGTH_LONG).show();
+                    }
+                });
+        requestqueue.add(jsonObjectRequest);
+    }
+}
